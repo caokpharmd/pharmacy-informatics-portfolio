@@ -1,6 +1,6 @@
 # Pharmacy Informatics portfolio
 
-My name is Kevin Cao, and I am an informatics pharmacist working in a inpatient setting. Welcome to my online build portfolio. This repo is my showcase and demonstration of various decision support, automation, and custom applications and pages I built for Cerner/Oracle Health's electronic medical record.
+My name is Kevin Cao, and I am an informatics pharmacist working in an inpatient setting. Welcome to my online build portfolio. This repo is my showcase and demonstration of various decision support, automation, and custom applications and pages I built for Cerner/Oracle Health's electronic medical record.
 
 **[Try the vancomycin calculator](vancomycin-calculator/demo.html)** (Original build runs within the EMR/Cerner, but this test version runs in the browser)
 
@@ -29,4 +29,4 @@ My name is Kevin Cao, and I am an informatics pharmacist working in a inpatient 
 - Screenshots show test patients. No PHI or other live patient information exists in this repo.
 - Impact data comes from production domain queries and reports.
 - Rules and builds were built by myself in the spring and summer of 2026.
-- Programming has been increasingly assisted by Claude Code and Cursor agents starting by the end summer 2026.
+- Programming has been increasingly assisted by Claude Code and Cursor agents starting at the end of summer 2026.
