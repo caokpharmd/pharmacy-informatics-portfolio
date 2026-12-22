@@ -1,0 +1,45 @@
+; PHA_POTASSIUM_DUP_ALERT  {STARTOK}  EKS_CALC_SAVE_L
+; True (log_retval = 100) unless the incoming order's start_dt_tm is more
+; than 1 hour from now. AND this template into the live logic.
+; Paste into EXPRESSION; it must end with go.
+;
+; Query 7 + KPROBE2 PROVED request->orderlist[1].start_dt_tm at SIGNORDER
+; (dq8) and that it equals detaillist REQSTARTDTTM (both 10/30/26 1000).
+; If start_dt is 0 / unset, True (treated as now; user chose assume_now).
+;
+; Query 7 also proved orderlist size = 1 even when two orders were signed
+; together (one request per order). Match on trigger_orderid; when the
+; request holds a single order it is used as is.
+; The order is not on ORDERS at SIGNORDER, so the start time can only come
+; from the request. No declare is possible here; kpa_* variables are numeric.
+
+select into "nl:"
+  start_dt = request->orderlist[d.seq].start_dt_tm
+from (dummyt d with seq = value(size(request->orderlist, 5)))
+plan d
+where request->orderlist[d.seq].orderid = validate(trigger_orderid, 0.0)
+   or size(request->orderlist, 5) = 1
+head report
+log_retval = 100
+log_message = build2("No matching orderlist start_dt_tm; start treated as now | orders=",
+  trim(cnvtstring(size(request->orderlist, 5)), 3),
+  " trig_ord=", trim(cnvtstring(validate(trigger_orderid, 0.0), 20, 0), 3),
+  " start=unset now=", format(cnvtdatetime(curdate, curtime3), "mm/dd/yy hhmm;;d"))
+detail
+if (start_dt > 0.0)
+  if (start_dt > cnvtlookahead("1,H", cnvtdatetime(curdate, curtime3)))
+    log_retval = 0
+  endif
+  log_message = build2(evaluate(log_retval, 0, "Start more than 1 h out", "Start within 1 h"),
+    " | start=", format(start_dt, "mm/dd/yy hhmm;;d"),
+    " now=", format(cnvtdatetime(curdate, curtime3), "mm/dd/yy hhmm;;d"),
+    " orderid=", trim(cnvtstring(request->orderlist[d.seq].orderid, 20, 0), 3),
+    " order_index=", trim(cnvtstring(d.seq), 3))
+else
+  log_message = build2("Start unset; treated as now | start=",
+    format(start_dt, "mm/dd/yy hhmm;;d"),
+    " now=", format(cnvtdatetime(curdate, curtime3), "mm/dd/yy hhmm;;d"),
+    " orderid=", trim(cnvtstring(request->orderlist[d.seq].orderid, 20, 0), 3),
+    " order_index=", trim(cnvtstring(d.seq), 3))
+endif
+with nocounter, nullreport go

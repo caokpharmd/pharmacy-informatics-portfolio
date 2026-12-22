@@ -1,0 +1,384 @@
+<!--
+ * PHA_MEDHX_REVIEW: medication history changed since a physician last reviewed it.
+ * EKS_ALERT_HTML_A: cust_script:pha_medhx_review.html
+ * Rule templates the tokens below need:
+ *   EKS_LOGIC_TRUE aliased Patient (patient and encounter ids)
+ *   EKS_EXEC_CCL_L pha_medhx_review:group1 aliased medHx (JSON: both med lists)
+ * One button: records the acknowledgment through EksReply (EKS_DLG_EVENT ACTION_FLAG 3,
+ *   text "MEDHX ACK SNAP=<newest snapshot id>", read back by pha_medhx_review.prg), then
+ *   opens Admission Medication Reconciliation, then closes the alert.
+ * Change classification is copied unchanged from pha_med_hist_mp.prg:
+ *   added    = medication only on the newest history
+ *   removed  = medication only on the baseline
+ *   changed  = same medication, no baseline entry with the same dose, route,
+ *              frequency and PRN status
+ * Do not compile this file as CCL. Copy it to cust_script.
+ * Do not put token text in comments or messages: tokens are replaced anywhere in the file.
+-->
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta http-equiv="Content-Type" content="CCLEVENT,CCLEKSREPLYOBJECT,MPAGES_EVENT" name="discern"/>
+    <meta http-equiv="x-ua-compatible" content="IE=10"/>
+    <style>
+      body
+        {font-family: Arial, sans-serif; font-size: 12px; max-width: 900px; margin: auto; background: white;}
+      .header
+        {font-size: 16px; color: #EDEDED; background-color: #0D66A1; text-align: center; padding: 10px;}
+      .patientLine
+        {padding: 8px 12px; font-size: 13px;}
+      .meta
+        {padding: 2px 12px; color: #333;}
+      .section
+        {margin: 8px 12px 12px 12px;}
+      .sectionTitle
+        {font-size: 13px; font-weight: bold; padding: 5px 8px; border: 1px solid #cccccc;}
+      .tAdded
+        {background-color: #c6efce;}
+      .tRemoved
+        {background-color: #ffd8a8;}
+      .tChanged
+        {background-color: #f8d0d0;}
+      .tSame
+        {background-color: #eeeeee; cursor: pointer;}
+      .histTable
+        {width: 100%; border-collapse: collapse;}
+      .histTable th
+        {background-color: #eeeeee; text-align: left; padding: 4px 6px; border: 1px solid #cccccc;}
+      .histTable td
+        {padding: 4px 6px; border: 1px solid #cccccc; vertical-align: top;}
+      .before
+        {color: #666;}
+      .note
+        {margin: 8px 12px; padding: 6px 8px; background-color: #fff3cd; border: 1px solid #e0c97a;}
+      .footer
+        {margin: 12px; text-align: center;}
+      .btn
+        {padding: 8px 16px; font-size: 13px; font-weight: bold;}
+      #status
+        {margin: 8px 12px; color: darkred; font-weight: bold;}
+    </style>
+    <script>
+      var personId = 0;
+      var encntrId = 0;
+      var raw = null;
+      var data = null;
+      var done = false;
+
+      /* Default venue for orders added during reconciliation (code set 54732). 0 = leave unset. */
+      var ADMIT_DEFAULT_VENUE = 0;
+
+      function el(id){return document.getElementById(id);}
+      function txt(v){if(v==null||typeof v==="undefined"){return "";}return String(v);}
+      function esc(v){return txt(v).replace(/&/g,"&amp;").replace(new RegExp("<","g"),"&lt;").replace(new RegExp(">","g"),"&gt;").replace(/"/g,"&quot;");}
+      function showStatus(t){el("status").innerHTML=t;}
+
+      /* ---- copied from pha_med_hist_mp.prg (buildPageTail); sigKey now comes from the program ---- */
+      function colVal(col,i){if(col==null||typeof col==="undefined"){return "";}if(col instanceof Array){if(i<col.length){return col[i];}return "";}return col;}
+      function asOrders(v,cnt){var n=parseInt(cnt,10);var out=[];var i;var k;var row;
+        if(!(n>0)||v==null||typeof v==="undefined"){return [];}if(v instanceof Array){return v;}
+        if(v.snapshotMed instanceof Array||v.clinicalLine instanceof Array){for(i=0;i<n;i++){row={};
+        row.orderLastUpd=colVal(v.orderLastUpd,i);row.snapshotMed=colVal(v.snapshotMed,i);
+        row.clinicalLine=colVal(v.clinicalLine,i);row.venueType=colVal(v.venueType,i);
+        row.complianceStatus=colVal(v.complianceStatus,i);row.orderComment=colVal(v.orderComment,i);row.sigKey=colVal(v.sigKey,i);out.push(row);}return out;}
+        if(typeof v.orderLastUpd!=="undefined"||typeof v.snapshotMed!=="undefined"||typeof v.orderComment!=="undefined"){return [v];}
+        for(i=0;i<n;i++){if(typeof v[i]!=="undefined"){out.push(v[i]);}else if(typeof v[i+1]!=="undefined"){out.push(v[i+1]);}}
+        if(out.length>0){return out;}for(k in v){if(v.hasOwnProperty(k)&&v[k]!=null&&typeof v[k]==="object"){out.push(v[k]);}}return out;}
+      function norm(s){s=txt(s);var a=0;var b=s.length;var out="";var sp=0;var ch="";
+        while(a<b&&s.charAt(a)===" "){a=a+1;}while(b>a&&s.charAt(b-1)===" "){b=b-1;}
+        while(a<b){ch=s.charAt(a);if(ch===" "){if(sp===0){out=out+" ";sp=1;}}else{out=out+ch;sp=0;}a=a+1;}return out.toUpperCase();}
+      function medKey(item){var k=norm(item.snapshotMed);if(k===""){return "(no mnemonic)";}return k;}
+      function indexByMed(orders){var map={};var i;var k;var item;if(!orders){return map;}
+        for(i=0;i<orders.length;i++){item=orders[i];k=medKey(item);if(!map[k]){map[k]=[];}map[k].push(item);}return map;}
+      /* Comparison key from the program (sig_key, build 2026-11-25b): dose | route | frequency | PRN,
+         with route and frequency taken from the order's codes, so the page shows exactly what fired */
+      function sigKey(item){var k=txt(item.sigKey);if(k!==""){return k;}return "RAW:"+norm(item.clinicalLine);}
+      function hasSig(rows,key){var i;if(!rows){return false;}for(i=0;i<rows.length;i++){if(sigKey(rows[i])===key){return true;}}return false;}
+      /* ---- end of copied functions ---- */
+
+      /* Newest history vs baseline, same classes as pha_med_hist_mp discCls with the newest history as "more recent" */
+      function classify(newRows, baseRows)
+      {
+        var baseMap = indexByMed(baseRows);
+        var newMap = indexByMed(newRows);
+        var out = {added: [], changed: [], removed: [], same: []};
+        var i;
+        var item;
+        var k;
+        for (i = 0; i < newRows.length; i++)
+        {
+          item = newRows[i];
+          k = medKey(item);
+          if (!baseMap[k])
+          {
+            out.added.push(item);
+          }
+          else if (!hasSig(baseMap[k], sigKey(item)))
+          {
+            out.changed.push({now: item, before: baseMap[k]});
+          }
+          else
+          {
+            out.same.push(item);
+          }
+        }
+        for (i = 0; i < baseRows.length; i++)
+        {
+          if (!newMap[medKey(baseRows[i])])
+          {
+            out.removed.push(baseRows[i]);
+          }
+        }
+        return out;
+      }
+
+      var LABELS = {
+        /* ACK is the newest review by any physician on the encounter; "Compared with" names who */
+        ACK:   {added: "Added since the last physician review", changed: "Changed since the last physician review",
+                removed: "Removed since the last physician review"},
+        OWN:   {added: "Added since your last medication history", changed: "Changed since your last medication history",
+                removed: "Removed since your last medication history"},
+        PHYS:  {added: "Added since the last physician medication history",
+                changed: "Changed since the last physician medication history",
+                removed: "Removed since the last physician medication history"},
+        RECON: {added: "Not yet addressed in admission medication reconciliation",
+                changed: "Changed since admission medication reconciliation",
+                removed: "Removed since admission medication reconciliation"},
+        NONE:  {added: "Home medications (admission medication reconciliation not started)",
+                changed: "Changed", removed: "Removed"}
+      };
+
+      function medTable(rows)
+      {
+        var h = [];
+        var i;
+        var r;
+        h.push("<table class='histTable'><thead><tr><th>Medication</th><th>Sig</th>",
+          "<th>Venue Type</th><th>Compliance Status</th><th>Last Updated</th></tr></thead><tbody>");
+        for (i = 0; i < rows.length; i++)
+        {
+          r = rows[i];
+          h.push("<tr><td>", esc(r.snapshotMed), "</td><td>", esc(r.clinicalLine), "</td><td>",
+            esc(r.venueType), "</td><td>", esc(r.complianceStatus), "</td><td>", esc(r.orderLastUpd), "</td></tr>");
+        }
+        h.push("</tbody></table>");
+        return h.join("");
+      }
+
+      function changedTable(pairs)
+      {
+        var h = [];
+        var i;
+        var j;
+        var before;
+        h.push("<table class='histTable'><thead><tr><th>Medication</th><th>Now</th><th>Before</th></tr></thead><tbody>");
+        for (i = 0; i < pairs.length; i++)
+        {
+          before = [];
+          for (j = 0; j < pairs[i].before.length; j++)
+          {
+            before.push(esc(pairs[i].before[j].clinicalLine));
+          }
+          h.push("<tr><td>", esc(pairs[i].now.snapshotMed), "</td><td>", esc(pairs[i].now.clinicalLine),
+            "</td><td class='before'>", before.join("<br/>"), "</td></tr>");
+        }
+        h.push("</tbody></table>");
+        return h.join("");
+      }
+
+      function section(cls, title, count, body, hidden)
+      {
+        var id = "sec" + cls;
+        var h = "<div class='section'><div class='sectionTitle " + cls + "'";
+        if (hidden)
+        {
+          h += " onclick=\"toggle('" + id + "')\"";
+        }
+        h += ">" + esc(title) + " (" + count + ")" + (hidden ? " - click to show" : "") + "</div>";
+        h += "<div id='" + id + "'" + (hidden ? " style='display:none'" : "") + ">" + body + "</div></div>";
+        return h;
+      }
+
+      function toggle(id)
+      {
+        var d = el(id);
+        d.style.display = (d.style.display === "none") ? "block" : "none";
+      }
+
+      function render()
+      {
+        var mode;
+        var lab;
+        var newRows;
+        var baseRows;
+        var c;
+        var h = [];
+        var who;
+
+        if (data == null)
+        {
+          el("changes").innerHTML = "<div class='note'>The medication list did not reach the alert. "
+            + "Review the medication history on the Medication List.</div>";
+          return;
+        }
+        mode = txt(data.mode);
+        lab = LABELS[mode] || LABELS.ACK;
+        el("patientLine").innerHTML = "<b>PATIENT NAME:</b> " + esc(data.patientName)
+          + "&nbsp;&nbsp;<b>FIN:</b> " + esc(data.fin);
+        who = esc(data.newHistDate);
+        if (txt(data.newPerformedBy) !== "")
+        {
+          who += " by " + esc(data.newPerformedBy) + " (" + esc(data.newPerformedPosition) + ")";
+        }
+        el("meta").innerHTML = "<b>Newest medication history:</b> " + who
+          + "<br/><b>Compared with:</b> " + esc(data.baseDesc);
+
+        /* The program decides which prescriptions are compared (written 24 h or more before
+           admission); the page shows every row it sends */
+        newRows = asOrders(data.newOrders, data.newCount);
+        baseRows = asOrders(data.baseOrders, data.baseCount);
+        c = classify(newRows, baseRows);
+
+        if (c.added.length > 0)
+        {
+          h.push(section("tAdded", lab.added, c.added.length, medTable(c.added), false));
+        }
+        if (c.changed.length > 0)
+        {
+          h.push(section("tChanged", lab.changed + " (dose, route, frequency or PRN)", c.changed.length,
+            changedTable(c.changed), false));
+        }
+        if (c.removed.length > 0)
+        {
+          h.push(section("tRemoved", lab.removed, c.removed.length, medTable(c.removed), false));
+        }
+        if (h.length === 0)
+        {
+          h.push("<div class='note'>The medication history was updated, but only in wording "
+            + "(for example 1 g and 1,000 mg). No medication was added, removed, or changed in dose, "
+            + "route, frequency or PRN status.</div>");
+        }
+        if (c.same.length > 0)
+        {
+          h.push(section("tSame", "Unchanged", c.same.length, medTable(c.same), true));
+        }
+        el("changes").innerHTML = h.join("");
+      }
+
+
+      /* EKS_DLG_EVENT row: ACTION_FLAG 3, LONG_TEXT names the snapshot reviewed. Same reply as test case B. */
+      function sendAck()
+      {
+        var snap = txt(data ? data.newSnapId : "");
+        var reply = new EksReply();
+        var sp;
+        if (snap === "" || snap === "0")
+        {
+          throw new Error("no medication history id");
+        }
+        reply.setCancelOrder(99);
+        reply.setScratchPadChangeInd(0);
+        sp = reply.getScratchPad();
+        sp.setActionFlag(0);
+        sp.setAuditActionFlag(3);
+        sp.setOverrideReasonText("MEDHX ACK SNAP=" + snap);
+        CCLEVENT("EVENT_EKS_REPLY", reply.toXML());
+      }
+
+      /* Cerner wiki MPDEVWIKI Orders Methods: reconciliationMode 1 = admission, LaunchOrdersMode(2, ...) = reconciliation */
+      function openAdmitRecon()
+      {
+        var mr;
+        if (!(personId > 0) || !(encntrId > 0))
+        {
+          throw new Error("patient or encounter id missing");
+        }
+        mr = window.external.DiscernObjectFactory("ORDERS");
+        mr.PersonId = personId;
+        mr.EncntrId = encntrId;
+        if (ADMIT_DEFAULT_VENUE > 0)
+        {
+          mr.defaultVenue = ADMIT_DEFAULT_VENUE;
+        }
+        mr.reconciliationMode = 1;
+        mr.LaunchOrdersMode(2, 0, 0);
+      }
+
+      function closeAlert()
+      {
+        CCLEVENT("EVENT_EKS_OK", "");
+      }
+
+      function acknowledge()
+      {
+        var msgs = [];
+        if (done)
+        {
+          return;
+        }
+        done = true;
+        el("ackBtn").disabled = true;
+        try
+        {
+          sendAck();
+        }
+        catch (e1)
+        {
+          msgs.push("Your review could not be saved (" + esc(e1.message) + "). This alert will show again next time.");
+        }
+        try
+        {
+          openAdmitRecon();
+        }
+        catch (e2)
+        {
+          msgs.push("Admission Medication Reconciliation did not open (" + esc(e2.message)
+            + "). Open it from the Medication List.");
+        }
+        if (msgs.length > 0)
+        {
+          showStatus(msgs.join("<br/>"));
+          el("closeBtn").style.display = "inline";
+          return;
+        }
+        closeAlert();
+      }
+    </script>
+  </head>
+  <body>
+    <div class="header">Medication History Updated</div>
+    <div id="patientLine" class="patientLine"></div>
+    <div id="meta" class="meta"></div>
+    <div id="changes"></div>
+    <div id="status"></div>
+    <div class="footer">
+      <button id="ackBtn" class="btn" onclick="acknowledge()">Acknowledge and open Admission Medication Reconciliation</button>
+      <button id="closeBtn" class="btn" style="display:none" onclick="closeAlert()">Close</button>
+    </div>
+  </body>
+  <script>personId = Number("@PATIENTID:{Patient}");</script>
+  <script>encntrId = Number("@ENCOUNTERID:{Patient}");</script>
+  <script>raw = @MISC:{medHx};</script>
+  <script>
+    if (raw != null)
+    {
+      data = raw.MX || raw.mx || raw;
+    }
+    if (!(personId > 0) && data != null)
+    {
+      personId = Number(data.personId);
+    }
+    if (!(encntrId > 0) && data != null)
+    {
+      encntrId = Number(data.encntrId);
+    }
+    try
+    {
+      render();
+    }
+    catch (err)
+    {
+      showStatus("The alert could not display the medication changes (" + esc(err.message) + ").");
+    }
+  </script>
+</html>

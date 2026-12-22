@@ -1,0 +1,84 @@
+; PHA_POTASSIUM_DUP_ALERT  {LABOK}  EKS_CALC_SAVE_L
+; True (log_retval = 100) when a verified inpatient potassium dose has been
+; given AFTER the latest potassium lab (last 24 h). False when that lab exists
+; and no such dose has been given since: the prescriber is still reacting to
+; the level, so the alert must not fire.
+; No potassium lab in 24 h  ->  True (this gate does not apply).
+; Paste into EXPRESSION from "select" through "go".
+;
+; BUILD 2026-12-01-labok-b: one select, no nested select.
+;   The 10/30 build ran a second "select ... with nocounter" inside DETAIL.
+;   EKS_T_SUBCALC wraps the expression in call parser(), which rejected it:
+;   "Parser command failed ... Unexpected symbol found" (audit 12/01/26 1143).
+;   Now: one pass over labs + MAR events (72 h), newest first, with
+;   ce_med_result and orders OUTER-joined so a lab row is never dropped.
+;   Admin rows seen before the first verified lab are doses given after it.
+;
+; PASTED (query 1, four salts - pha_potassium_codes.txt):
+;   K_CATALOG_CDS = (2767068.0, 2767185.0, 2767012.0, 2767035.0)
+; 3b-retry lab events (NUM mEq/L):
+;   21704910.0    Potassium Level
+;   2690276299.0  Potassium (iStat)
+; 4-retry MAR events (salt only, not D5W/NS/sterile water diluent):
+;   2798516.0, 2798525.0, 2798508.0, 2798512.0
+;
+; uar_get_code_meaning only in the SELECT list; no comments inside the select.
+
+select into "nl:"
+  rs = uar_get_code_meaning(ce.result_status_cd)
+from clinical_event ce,
+  ce_med_result m,
+  orders o
+plan ce
+where ce.person_id = validate(trigger_personid, 0.0)
+  and ce.person_id > 0
+  and ce.event_cd in (21704910.0, 2690276299.0, 2798516.0, 2798525.0, 2798508.0, 2798512.0)
+  and ce.event_end_dt_tm >= cnvtlookbehind("72,H")
+  and ce.valid_until_dt_tm > cnvtdatetime(curdate, curtime3)
+join m
+where m.event_id = outerjoin(ce.event_id)
+join o
+where o.order_id = outerjoin(ce.order_id)
+order by ce.event_end_dt_tm desc, ce.event_id
+head report
+log_retval = 100
+log_misc1 = " "
+log_message = "No K lab in 24 h; LABOK True"
+kpa_done = 0
+kpa_adm_n = 0
+kpa_rows = 0
+kpa_adm_ord = 0.0
+kpa_adm_dt = cnvtdatetime("01-JAN-1900 00:00:00")
+detail
+kpa_rows = kpa_rows + 1
+if (kpa_done = 0 and rs in ("AUTH", "MODIFIED", "ALTERED"))
+  if (ce.event_cd in (21704910.0, 2690276299.0))
+    if (ce.event_end_dt_tm >= cnvtlookbehind("24,H"))
+      kpa_done = 1
+      if (kpa_adm_n = 0)
+        log_retval = 0
+        log_message = build2("No K admin since lab ",
+          format(ce.event_end_dt_tm, "mm/dd/yy hhmm;;d"),
+          " event_id=", trim(cnvtstring(ce.event_id, 20, 0), 3))
+      else
+        log_retval = 100
+        log_message = build2("K admin after lab ",
+          format(ce.event_end_dt_tm, "mm/dd/yy hhmm;;d"),
+          " admin=", format(kpa_adm_dt, "mm/dd/yy hhmm;;d"),
+          " order_id=", trim(cnvtstring(kpa_adm_ord, 20, 0), 3),
+          " doses_after_lab=", trim(cnvtstring(kpa_adm_n), 3))
+      endif
+    endif
+  elseif (ce.order_id > 0 and m.admin_dosage > 0 and o.orig_ord_as_flag = 0
+    and o.catalog_cd in (2767068.0, 2767185.0, 2767012.0, 2767035.0))
+    kpa_adm_n = kpa_adm_n + 1
+    if (kpa_adm_n = 1)
+      kpa_adm_dt = ce.event_end_dt_tm
+      kpa_adm_ord = o.order_id
+    endif
+  endif
+endif
+foot report
+log_message = build2(log_message, " | rows=", trim(cnvtstring(kpa_rows), 3),
+  " [build 2026-12-01-labok-b]")
+with nocounter, nullreport go

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width"/>
+<title>Vancomycin AUC Calculator (demo)</title>
+<link rel="stylesheet" href="static_content/css/pha_vanc_calc.css"/>
+<style>.demoBar{font:13px/1.5 Arial,sans-serif;background:#fff4d6;border:1px solid #e0b84c;color:#5a4200;padding:8px 12px;margin:0 auto 10px;max-width:960px;box-sizing:border-box}
+</style></head><body>
+<div class="demoBar"><b>Demo with made-up data. Not for clinical use.</b> In PowerChart, the same page is filled from the patient's chart. The "Create draft note" button needs PowerChart and is hidden here.</div>
+<div id="vancApp"></div>
+<script src="static_content/js/lib/jquery-1.12.4.min.js"></script>
+<script src="static_content/js/lib/jquery.flot.min.js"></script>
+<script src="static_content/js/pha_vanc_pk.js"></script>
+<script src="static_content/js/pha_vanc_chart.js"></script>
+<script src="static_content/js/pha_vanc_note.js"></script>
+<script src="static_content/js/pha_vanc_ui.js"></script>
+<script>
+// Fake chart data, timed relative to now so the 5-day lookback always has content.
+function ago(h) {
+  var d = new Date(Date.now() - h * 3600000), p = function (n) { return (n < 10 ? '0' : '') + n; };
+  return p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+var admins = [8, 20, 32, 44, 56, 68, 80].map(function (h) {
+  return { orderId: 2, startDt: ago(h), endDt: ago(h - 2), dose: 1000, doseUnit: 'mg', route: 'IV Piggyback' };
+});
+PhaVancUI.init({
+  personId: 0, encntrId: 0, patientName: 'DEMO, PATIENT (FAKE DATA)', fin: '00000', statusMsg: '',
+  birthDate: '01/15/1968', sex: 'MALE',
+  heightVal: '178', heightUnits: 'cm', heightDt: ago(90), weightVal: '82', weightUnits: 'kg', weightDt: ago(90),
+  scrCnt: 3, scr: [{ resultVal: '1.0', units: 'mg/dL', dt: ago(10) }, { resultVal: '1.1', units: 'mg/dL', dt: ago(34) }, { resultVal: '1.2', units: 'mg/dL', dt: ago(82) }],
+  levelCnt: 2, levels: [
+    { levelType: 'PEAK', eventDisp: 'Vancomycin Peak', resultVal: '24', units: 'mcg/mL', dt: ago(16.6) },
+    { levelType: 'TROUGH', eventDisp: 'Vancomycin Trough', resultVal: '11.2', units: 'mcg/mL', dt: ago(20.3) }],
+  adminCnt: admins.length, admins: admins,
+  orderCnt: 1, orders: [{ orderId: 2, mnemonic: 'vancomycin', displayLine: 'Pneumonia, 1,000 mg, IV Piggyback, every 12 hr INT, Administer over: 2 hr', origDt: ago(81), strengthDose: 1000, strengthUnit: 'mg', freq: 'every 12 hr INT', infuseOver: 2, infuseUnit: 'hr', route: 'IV Piggyback' }]
+});
+Array.prototype.forEach.call(document.querySelectorAll('button'), function (b) { if (/_note$/.test(b.id)) b.style.display = 'none'; });
+</script></body></html>

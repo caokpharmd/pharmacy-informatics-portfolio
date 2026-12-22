@@ -1,0 +1,107 @@
+; PHA_POTASSIUM_DUP_ALERT  {K80}  EKS_CALC_SAVE_L
+; True (log_retval = 100) when the most recent potassium lab in the last
+; 24 hours is under 3.0 AND 80 mEq or more of potassium has been given
+; (verified inpatient MAR) since that lab was collected.
+; log_misc1 carries the total for @MISC:{K80}; blank unless the level is
+; under 3.0.
+; Paste into EXPRESSION; it must end with go.
+;
+; PASTED (query 1 + 3b-retry + 4-retry — pha_potassium_codes.txt):
+;   K_CATALOG_CDS     = (2767068.0, 2767185.0, 2767012.0, 2767035.0)
+;   KPHOS_CATALOG_CDS = (2767185.0)  mmol x 1.47 (4-retry: phosphate
+;                        charts 10-30 mmol IVPB; other salts chart mEq)
+;   K_LAB_EVENT_CDS   = (21704910.0, 2690276299.0)
+;   K_MAR_EVENT_CDS   = (2798516.0, 2798525.0, 2798508.0, 2798512.0)
+;
+; Units (4-retry):
+;   mEq                    counted as charted
+;   mmol, K phosphate      x 1.47 (4.4 mEq K per 3 mmol phosphate)
+;   mmol, other K salts    counted as charted (1 mmol K = 1 mEq)
+;   anything else          not counted (diluent mL is excluded by event_cd)
+;
+; Only labs with a dose after them appear (inner join). That is safe only
+; because {LABOK} is ANDed into the rule: when {LABOK} is True the latest lab
+; always has a dose after it, so the first lab group here is the latest lab.
+; No declare is possible here, so text is only built in the predeclared vc
+; log_misc1 / log_message; kpa_* variables are numeric.
+
+select into "nl:"
+  lab_rs = uar_get_code_meaning(lab.result_status_cd),
+  adm_rs = uar_get_code_meaning(adm.result_status_cd),
+  unit = cnvtupper(trim(uar_get_code_display(m.dosage_unit_cd), 3)),
+  lab_val = trim(replace(replace(lab.result_val, "<", ""), ">", ""), 3)
+from clinical_event lab,
+  clinical_event adm,
+  ce_med_result m,
+  orders o
+plan lab
+where lab.person_id = validate(trigger_personid, 0.0)
+  and lab.person_id > 0
+  and lab.event_cd in (21704910.0, 2690276299.0)
+  and lab.event_end_dt_tm >= cnvtlookbehind("24,H")
+  and lab.valid_until_dt_tm > cnvtdatetime(curdate, curtime3)
+join adm
+where adm.person_id = lab.person_id
+  and adm.event_end_dt_tm > lab.event_end_dt_tm
+  and adm.valid_until_dt_tm > cnvtdatetime(curdate, curtime3)
+  and adm.order_id > 0
+  and adm.event_cd in (2798516.0, 2798525.0, 2798508.0, 2798512.0)
+join m
+where m.event_id = adm.event_id
+  and m.admin_dosage > 0
+join o
+where o.order_id = adm.order_id
+  and o.orig_ord_as_flag = 0
+  and o.catalog_cd in (2767068.0, 2767185.0, 2767012.0, 2767035.0)
+order by lab.event_end_dt_tm desc, lab.event_id, adm.event_id
+head report
+log_retval = 0
+log_misc1 = " "
+log_message = " unconverted="
+kpa_lab_n = 0
+kpa_cur = 0
+kpa_low = 0
+kpa_meq = 0.0
+kpa_k = 0.0
+kpa_lab_dt = cnvtdatetime("01-JAN-1900 00:00:00")
+head lab.event_id
+kpa_cur = 0
+if (kpa_lab_n = 0 and lab_rs in ("AUTH", "MODIFIED", "ALTERED") and isnumeric(lab_val) > 0)
+  kpa_lab_n = 1
+  kpa_cur = 1
+  kpa_k = cnvtreal(lab_val)
+  kpa_lab_dt = lab.event_end_dt_tm
+  if (kpa_k < 3.0)
+    kpa_low = 1
+  endif
+endif
+detail
+if (kpa_cur = 1 and adm_rs in ("AUTH", "MODIFIED", "ALTERED"))
+  if (unit = "MEQ")
+    kpa_meq = kpa_meq + m.admin_dosage
+  elseif (unit = "MMOL" and o.catalog_cd in (2767185.0))
+    kpa_meq = kpa_meq + (m.admin_dosage * 1.47)
+  elseif (unit = "MMOL")
+    kpa_meq = kpa_meq + m.admin_dosage
+  else
+    log_message = build2(log_message, " [", trim(cnvtstring(adm.event_id, 20, 0), 3),
+      " ", trim(cnvtstring(m.admin_dosage, 11, 2), 3), " ", unit, "]")
+  endif
+endif
+foot report
+if (kpa_low = 1)
+  log_misc1 = build2(trim(cnvtstring(kpa_meq, 11, 1), 3),
+    " mEq of potassium has been given since that result.")
+  if (kpa_meq >= 80.0)
+    log_retval = 100
+  endif
+endif
+log_message = build2(evaluate(log_retval, 100, "K under 3.0 and 80 mEq or more given",
+  "Not (K under 3.0 and 80 mEq or more given)"),
+  " | lab_found=", trim(cnvtstring(kpa_lab_n), 3),
+  " k=", trim(cnvtstring(kpa_k, 11, 1), 3),
+  " lab=", format(kpa_lab_dt, "mm/dd/yy hhmm;;d"),
+  " low=", trim(cnvtstring(kpa_low), 3),
+  " meq=", trim(cnvtstring(kpa_meq, 11, 1), 3),
+  log_message)
+with nocounter, nullreport go

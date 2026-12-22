@@ -1,0 +1,42 @@
+SELECT INTO "NL:"
+FROM 
+    orders o_in,
+    order_detail od_prn_in,
+    orders o_exist,
+    order_detail od_prn_exist
+PLAN o_in
+    WHERE o_in.order_id = trigger_orderid
+JOIN od_prn_in
+    WHERE od_prn_in.order_id = o_in.order_id
+      AND od_prn_in.oe_field_id = 663786.00
+JOIN o_exist
+    WHERE o_exist.encntr_id = trigger_encntrid
+      AND o_exist.person_id = trigger_personid
+      AND o_exist.catalog_cd = o_in.catalog_cd
+      AND o_exist.order_status_cd = 2550.00
+      AND o_exist.order_id != trigger_orderid 
+JOIN od_prn_exist
+    WHERE od_prn_exist.order_id = o_exist.order_id
+      AND od_prn_exist.oe_field_id = 663786.00
+      AND (od_prn_exist.oe_field_display_value = od_prn_in.oe_field_display_value
+        OR (
+          (cnvtlower(od_prn_exist.oe_field_display_value) = ("*nausea*")
+          AND 
+          cnvtlower(od_prn_in.oe_field_display_value) = ("*nausea*"))
+	OR
+	(cnvtlower(od_prn_exist.oe_field_display_value) in ("pain (scale 1 to 3)")
+          AND 
+          cnvtlower(od_prn_in.oe_field_display_value) in ("pain (scale 1 to 3)", "pain (scale 1 to 3) or fever"))
+)
+)
+        
+
+head report
+log_retval = 0
+
+detail
+log_retval = 100
+log_misc1 = o_exist.ordered_as_mnemonic
+log_orderid = o_exist.order_id
+
+with nocounter, nullreport go

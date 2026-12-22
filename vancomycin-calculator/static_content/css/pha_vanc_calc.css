@@ -1,0 +1,95 @@
+body{font-family:Arial,sans-serif;font-size:12px;width:960px;margin:auto;background:white;padding-bottom:24px;color:#222;}
+.vcHidden{display:none !important;}
+.vcClear:after{content:"";display:table;clear:both;}
+
+.vcHeader{font-size:16px;color:#EDEDED;background-color:#0D66A1;text-align:center;padding:10px;}
+.vcPatient{padding:8px 12px;font-size:13px;}
+.vcPatient .vcPtName{font-weight:bold;}
+.vcNotice{margin:4px 0;padding:6px 10px;background-color:#fdecea;border:1px solid #e0a4a0;color:#a11;}
+.vcTabs{border-bottom:2px solid #007BBD;height:28px;}
+.vcTab{float:left;margin-right:3px;padding:0 14px;height:28px;font-family:Arial,sans-serif;font-size:12px;font-weight:bold;color:#333;background-color:#eeeeee;border:1px solid #cccccc;border-bottom:none;cursor:pointer;-webkit-border-radius:4px 4px 0 0;border-radius:4px 4px 0 0;}
+.vcTab:hover{background-color:#e0eef7;}
+.vcTabOn,.vcTabOn:hover{color:#EDEDED;background-color:#007BBD;border-color:#007BBD;}
+.vcPanel{padding-top:8px;}
+
+.vcToolbar{margin-bottom:6px;}
+.vcBtn{font-family:Arial,sans-serif;font-size:12px;padding:3px 12px;color:#222;background-color:#eeeeee;border:1px solid #999999;cursor:pointer;-webkit-border-radius:3px;border-radius:3px;}
+.vcBtn:hover{background-color:#e0eef7;}
+.vcToolbar .vcBtn{float:right;}
+
+.vcMsgs{margin-bottom:6px;}
+.vcErrors,.vcWarns{margin:0 0 6px 0;padding:6px 10px 6px 28px;}
+.vcErrors{background-color:#fdecea;border:1px solid #e0a4a0;color:#a11;}
+.vcWarns{background-color:#fff4d6;border:1px solid #e6c36a;color:#7a5600;}
+.vcPrompt{margin:0 0 6px 0;padding:6px 10px;color:#555;font-style:italic;background-color:#f6f6f6;border:1px solid #dddddd;}
+
+.vcCols{margin:0 -5px;}
+.vcCol{float:left;width:50%;-webkit-box-sizing:border-box;-moz-box-sizing:border-box;box-sizing:border-box;padding:0 5px;}
+.vcSection{margin-bottom:10px;}
+.vcSecTitle{font-size:14px;font-weight:bold;color:#EDEDED;background-color:#007BBD;padding:6px 8px;overflow:hidden;}
+.vcSecBody{padding:8px;border:1px solid #cccccc;border-top:none;}
+.vcSubTitle{font-weight:bold;margin:8px 0 4px 0;padding-top:6px;border-top:1px solid #dddddd;}
+.vcSubTitle.vcFirst{border-top:none;padding-top:0;margin-top:0;}
+
+.vcRow{margin-bottom:7px;}
+.vcRow label{float:left;width:150px;padding-top:3px;font-weight:bold;}
+.vcCtl{margin-left:155px;}
+.vcIn{width:90px;font-family:Arial,sans-serif;font-size:12px;padding:2px 3px;border:1px solid #999999;-webkit-box-sizing:border-box;-moz-box-sizing:border-box;box-sizing:border-box;height:22px;}
+.vcIn.vcDt{width:140px;}
+.vcSel{font-family:Arial,sans-serif;font-size:12px;height:22px;border:1px solid #999999;max-width:100%;}
+.vcInvalid{border:1px solid #cc0000;background-color:#fff0f0;}
+.vcFieldErr{display:block;color:#cc0000;font-size:11px;}
+.vcFieldErr:empty{display:none;}
+.vcHelp{display:block;color:#666666;font-size:11px;margin-top:1px;}
+
+.vcTable{border-collapse:collapse;width:100%;margin-bottom:4px;}
+.vcTable th{background-color:#eeeeee;text-align:left;padding:4px 6px;border:1px solid #cccccc;}
+.vcTable td{padding:4px 6px;border:1px solid #cccccc;vertical-align:top;}
+.vcTable td.vcNum{text-align:right;font-weight:bold;white-space:nowrap;width:90px;}
+.vcTable tr.vcHi td{background-color:#fff3c4;}
+.vcTable .vcSmall{display:block;font-weight:normal;font-size:11px;color:#666666;text-align:left;white-space:normal;}
+.vcTable td .vcSmall{margin-top:1px;}
+.vcNote{color:#666666;font-size:11px;margin:4px 0;}
+
+.vcBox{background-color:#f4f9fc;border:1px solid #b9d6e8;padding:8px;margin-bottom:8px;}
+.vcBox .vcBoxLabel{font-weight:bold;}
+.vcBox .vcBoxVal{font-size:15px;font-weight:bold;color:#0D66A1;margin:2px 0;}
+
+.vcBadge{display:inline-block;min-width:40px;padding:3px 10px;font-size:14px;font-weight:bold;text-align:center;-webkit-border-radius:3px;border-radius:3px;border:1px solid #999999;background-color:#eeeeee;}
+.vcBadgeGreen{background-color:#d8f0dc;border-color:#3e9b4f;color:#185c27;}
+.vcBadgeAmber{background-color:#fff0c2;border-color:#d39b00;color:#7a5600;}
+.vcBadgeRed{background-color:#fbd9d6;border-color:#c0392b;color:#8a1a10;}
+
+.vcPlotBox{width:922px;}
+.vcPlot{width:920px;height:300px;font-size:11px;color:#444444;border:1px solid #cccccc;background-color:#ffffff;}
+.vcYCap{font-size:11px;color:#444444;margin:2px 0;}
+.vcCaption{text-align:center;font-size:11px;color:#444444;width:922px;margin:2px 0 4px 0;}
+.vcChartMsg{color:#555555;font-style:italic;padding:8px 0;}
+.vcLegend{font-size:11px;color:#333333;padding:2px 0;}
+.vcLegItem{display:inline-block;margin-right:16px;}
+.vcSwatch{display:inline-block;width:18px;height:3px;margin-right:5px;vertical-align:middle;}
+.vcTip{position:absolute;display:none;z-index:9999;padding:2px 6px;font-size:11px;background-color:#ffffff;border:1px solid #666666;color:#222222;white-space:nowrap;}
+
+.vcEqBtn{margin-top:4px;}
+.vcEq{margin-top:6px;padding:6px 10px;border:1px solid #cccccc;background-color:#fafafa;}
+.vcEq ul{margin:4px 0 4px 18px;padding:0;}
+.vcEq li{margin-bottom:4px;}
+.vcEq .vcEqHead{font-weight:bold;}
+.vcEq .vcEqCell{color:#666666;font-size:11px;}
+
+.vcBtnSm{padding:1px 8px;font-size:11px;margin-right:4px;}
+.vcBtn[disabled]{color:#999999;background-color:#f4f4f4;border-color:#cccccc;cursor:default;}
+.vcChartNote{margin:0 0 6px 0;padding:6px 10px;background-color:#f4f9fc;border:1px solid #b9d6e8;}
+.vcSrc{margin:2px 0 4px 18px;padding:0;color:#444444;font-size:11px;}
+.vcSrc li{margin-bottom:2px;}
+.vcScroll{max-height:240px;overflow:auto;}
+.vcTable td.vcRes{text-align:right;font-weight:bold;white-space:nowrap;}
+.vcTable td.vcAct{white-space:nowrap;}
+.vcTable td.vcUsed{color:#7a5600;font-weight:bold;}
+.vcTable tr.vcMuted td{color:#999999;background-color:#f7f7f7;}
+
+.vcNoteMsg{margin:0 0 6px 0;padding:6px 10px;background-color:#eef7ee;border:1px solid #9fcf9f;}
+.vcNoteMsg.vcNoteErr{background-color:#fdf0f0;border-color:#e0a0a0;color:#8a1f1f;}
+.vcNotePreview{margin:0 0 8px 0;padding:6px 10px;border:1px dashed #999999;background-color:#ffffff;}
+.vcNotePreview ul{margin:2px 0 6px 18px;padding:0;}
+.vcNotePreview p{margin:4px 0;}

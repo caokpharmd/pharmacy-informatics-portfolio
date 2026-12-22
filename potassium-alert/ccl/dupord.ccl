@@ -1,0 +1,107 @@
+; PHA_POTASSIUM_DUP_ALERT  {DUPORD}  EKS_CALC_SAVE_L
+; True (log_retval = 100) when this encounter has an active, non-PRN
+; potassium order that was either
+;   - placed by a different ordering provider than the incoming order, or
+;   - placed by the same provider more than 4 hours ago.
+; log_misc1 lists the qualifying orders for @MISC:{DUPORD}; blank when False.
+; Paste into EXPRESSION from "select" through "go".
+;
+; CCL-E-204 fix (FullAudit 2026-10-30): EKS_T_SUBCALC wraps this in
+; call parser(^...^). uar_get_code_by() in WHERE/JOIN is sent to Oracle
+; and fails with "Found an unsupported RDBMS expression". Do not put
+; UARs in WHERE. ORDERED is tested in HEAD via uar_get_code_meaning
+; (same pattern as {LABOK}/{KNOTLOW}/{K80}). Original ORDER action is
+; oa.action_sequence = 1 (no code-set lookup).
+;
+; PASTED (query 1, four salts — pha_potassium_codes.txt):
+;   K_CATALOG_CDS = (2767068.0, 2767185.0, 2767012.0, 2767035.0)
+;
+; Incoming physician (KPROBE2, real ordering doc, not CERNER test user):
+;   request->orderlist[1].physician = 1411941.0 (prsnl_id)
+;   Fallback: reqinfo->updt_id when physician is 0 / missing.
+;
+; Query 6: ORDER action order_provider_id is the profile ordering physician.
+; Query 5b: SCH/PRN Yes/No on oe_field_id 12703; keep prn_disp != "YES".
+; SIGNORDER: the incoming order is not on ORDERS yet, so it cannot match
+; itself. link_orderid is still excluded in case a Modify gets through.
+
+select into "nl:"
+  prn_disp = cnvtupper(trim(od.oe_field_display_value, 3)),
+  ord_disp = trim(o.order_mnemonic, 3),
+  doc_name = trim(p.name_full_formatted, 3),
+  stat_mean = uar_get_code_meaning(o.order_status_cd)
+from orders o,
+  order_action oa,
+  order_detail od,
+  prsnl p
+plan o
+where o.encntr_id = validate(trigger_encntrid, 0.0)
+  and o.encntr_id > 0
+  and o.catalog_cd in (2767068.0, 2767185.0, 2767012.0, 2767035.0)
+  and o.template_order_flag in (0, 1)
+  and o.orig_ord_as_flag = 0
+  and o.active_ind = 1
+  and o.order_id != validate(link_orderid, 0.0)
+join oa
+where oa.order_id = o.order_id
+  and oa.action_sequence = 1
+join od
+where od.order_id = outerjoin(o.order_id)
+  and od.oe_field_meaning = outerjoin("SCH/PRN")
+join p
+where p.person_id = outerjoin(oa.order_provider_id)
+order by o.order_id, od.action_sequence desc
+head report
+kpa_doc_req = 0
+kpa_doc = 0.0
+if (size(request->orderlist, 5) >= 1)
+  kpa_doc = validate(request->orderlist[1].physician, 0.0)
+endif
+if (kpa_doc > 0.0)
+  kpa_doc_req = 1
+else
+  kpa_doc = validate(reqinfo->updt_id, 0.0)
+endif
+kpa_cnt = 0
+kpa_why = 0
+log_retval = 0
+log_misc1 = " "
+log_message = " orders="
+head o.order_id
+kpa_why = 0
+if (stat_mean = "ORDERED")
+  if (prn_disp != "YES")
+    if (oa.order_provider_id != kpa_doc)
+      kpa_why = 1
+    elseif (o.orig_order_dt_tm < cnvtlookbehind("4,H"))
+      kpa_why = 2
+    endif
+  endif
+endif
+log_message = build2(log_message, " [", trim(cnvtstring(o.order_id, 20, 0), 3),
+  " doc=", trim(cnvtstring(oa.order_provider_id, 20, 0), 3),
+  " prn=", prn_disp, " stat=", stat_mean, " ",
+  evaluate(kpa_why, 0, "skip", "dup"), "]")
+if (kpa_why > 0)
+  kpa_cnt = kpa_cnt + 1
+  if (kpa_cnt = 1)
+    log_misc1 = "Active potassium order - "
+  else
+    log_misc1 = build2(log_misc1, "; ")
+  endif
+  log_misc1 = build2(log_misc1, ord_disp, " by ", doc_name,
+    " started ", format(o.current_start_dt_tm, "mm/dd/yy hhmm;;d"))
+endif
+foot report
+if (kpa_cnt > 0)
+  log_retval = 100
+  log_misc1 = build2(log_misc1, ".")
+endif
+log_message = build2(evaluate(kpa_cnt, 0, "No active non-PRN potassium duplicate", log_misc1),
+  " | encntr_id=", trim(cnvtstring(validate(trigger_encntrid, 0.0), 20, 0), 3),
+  " link_orderid=", trim(cnvtstring(validate(link_orderid, 0.0), 20, 0), 3),
+  " new_doc=", trim(cnvtstring(kpa_doc, 20, 0), 3),
+  evaluate(kpa_doc_req, 1, " from request.physician", " from updt_id"),
+  " [build 2026-10-30-dupord-b]",
+  log_message)
+with nocounter, nullreport go

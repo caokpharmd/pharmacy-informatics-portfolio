@@ -1,0 +1,45 @@
+; PHA_POTASSIUM_DUP_ALERT  {KNOTLOW}  EKS_CALC_SAVE_L
+; True (log_retval = 100) unless the most recent potassium lab in the last
+; 24 hours is under 3.0. No lab in 24 h  ->  True.
+; log_misc1 always carries the latest level (or "none in 24 h") so the
+; alert can show it through @MISC:{KNOTLOW}.
+; Paste into EXPRESSION; it must end with go.
+;
+; K_LAB_EVENT_CDS from 3b-retry (NUM mEq/L only):
+;   21704910.0    Potassium Level     8944 rows / 14 d
+;   2690276299.0  Potassium (iStat)     33 rows / 14 d
+; Dropped: TV Potassium (mL), Potassium Level. (GRP), Ed-Potassium (TXT).
+;
+; Wire as (KNOTLOW OR K80): a level under 3.0 still alerts once 80 mEq or
+; more has been given since that result.
+; "<2.0" / ">7.0" style results are read without the sign; non-numeric
+; results (hemolyzed, cancelled) are skipped and the next one is used.
+
+select into "nl:"
+  rs = uar_get_code_meaning(ce.result_status_cd),
+  val_txt = trim(replace(replace(ce.result_val, "<", ""), ">", ""), 3)
+from clinical_event ce
+where ce.person_id = validate(trigger_personid, 0.0)
+  and ce.person_id > 0
+  and ce.event_cd in (21704910.0, 2690276299.0)
+  and ce.event_end_dt_tm >= cnvtlookbehind("24,H")
+  and ce.valid_until_dt_tm > cnvtdatetime(curdate, curtime3)
+order by ce.event_end_dt_tm desc
+head report
+log_retval = 100
+log_misc1 = "No potassium resulted in the last 24 hours."
+log_message = "No numeric K lab in 24 h"
+kpa_found = 0
+detail
+if (kpa_found = 0 and rs in ("AUTH", "MODIFIED", "ALTERED") and isnumeric(val_txt) > 0)
+  kpa_found = 1
+  log_misc1 = build2("Most recent potassium ", trim(ce.result_val, 3),
+    " collected ", format(ce.event_end_dt_tm, "mm/dd/yy hhmm;;d"), ".")
+  if (cnvtreal(val_txt) < 3.0)
+    log_retval = 0
+  endif
+  log_message = build2(evaluate(log_retval, 0, "K under 3.0 | ", "K 3.0 or higher | "),
+    log_misc1, " event_id=", trim(cnvtstring(ce.event_id, 20, 0), 3),
+    " event_cd=", trim(cnvtstring(ce.event_cd, 20, 0), 3))
+endif
+with nocounter, nullreport go
