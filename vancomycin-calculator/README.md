@@ -1,6 +1,6 @@
 # Vancomycin AUC calculator
 
-**[Open the demo](demo.html)** · Live since October 2026
+**[Open the demo](https://caokpharmd.github.io/pharmacy-informatics-portfolio/vancomycin-calculator/demo.html)** · Live since October 2026
 
 ## Background
 Since 2022, pharmacists had dosed vancomycin with an Excel workbook. Every weight, creatinine, level and dose time had to be found in the chart and typed in manually. Calculated data from the workbook then had to be entered back into the chart for documentation by hand. I was responsible for creating a better way for our staff to interface with the calculator.

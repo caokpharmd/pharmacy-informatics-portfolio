@@ -2,7 +2,7 @@
 
 My name is Kevin Cao, and I am an informatics pharmacist working in an inpatient setting. Welcome to my online build portfolio. This repo is my showcase and demonstration of various decision support, automation, and custom applications and pages I built for Cerner/Oracle Health's electronic medical record.
 
-**[Try the vancomycin calculator](vancomycin-calculator/demo.html)** (Original build runs within the EMR/Cerner, but this test version runs in the browser)
+**[Try the vancomycin calculator](https://caokpharmd.github.io/pharmacy-informatics-portfolio/vancomycin-calculator/demo.html)** (Original build runs within the EMR/Cerner, but this test version runs in the browser)
 
 | Project | Problem | What I built | Result |
 |---|---|---|---|
