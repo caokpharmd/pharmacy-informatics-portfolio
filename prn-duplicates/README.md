@@ -17,7 +17,7 @@ An alert for every duplicate would have added to alert fatigue. Instead, the rul
 | 5 | A PRN reason the first four didn't resolve | Alerts the pharmacist at order verification |
 
 ## Rollout
-I released the rules one at a time from late June to late July 2026, starting with the simplest (exact duplicates). Each release went to pharmacists, the physician educator, and nurse educators with the exact workflow changes and rule logic. The incremental releases allowed me to address user feedback and fix any issues if they arose.
+I released the rules one at a time from late June to late July 2026, starting with the simplest (exact duplicates). The pharmacists, the physician educator, and nurse educators were informed with the exact workflow changes and rule logic after every release. The incremental releases allowed me to address user feedback and fix any issues if they arose.
 
 ## Safety and design decisions
 - **Any manual instructions take priority:** If a provider had specific instructions on usage, then the automated rules would not make any changes.
@@ -34,4 +34,3 @@ Over 30 days in November–December 2026:
 | 3. Bowel care instruction added | 704 |
 | 4. Pain ranking added | 457 |
 | **Handled without an alert** | **1,458** |
-| 5. Pharmacist alerted | 2,492 |

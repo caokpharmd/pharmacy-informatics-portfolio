@@ -28,5 +28,5 @@ My name is Kevin Cao, and I am an informatics pharmacist working in an inpatient
 
 - Screenshots show test patients. No PHI or other live patient information exists in this repo.
 - Impact data comes from production domain queries and reports.
-- Rules and builds were built by myself in the spring and summer of 2026.
+- Rules and builds were built without assistance in the spring and summer of 2026.
 - Programming has been increasingly assisted by Claude Code and Cursor agents starting at the end of summer 2026.

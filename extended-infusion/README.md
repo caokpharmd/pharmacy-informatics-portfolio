@@ -21,4 +21,4 @@ The rule does not fire for these specific situations:
 In the first 17 days (December 2 to 18), it converted 160 orders to infuse the first dose over 30 minutes: 82 cefepime, 43 meropenem and 35 piperacillin-tazobactam.
 
 ## Code
-[`pha_extinfusion.prg`](pha_extinfusion.prg) (CCL, built with AI help)
+[`pha_extinfusion.prg`](pha_extinfusion.prg)
